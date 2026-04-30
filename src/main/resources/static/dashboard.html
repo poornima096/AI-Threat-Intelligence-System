@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Real-Time Cyber Threat Detection Dashboard</title>
+
+    <style>
+        body {
+            background: #0b1220;
+            color: #ffffff;
+            font-family: Arial, sans-serif;
+            margin: 0;
+        }
+
+        h1 {
+            text-align: center;
+            padding: 15px;
+            background: #111827;
+            color: #00d4ff;
+        }
+
+        .card {
+            background: #1a2332;
+            margin: 20px;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+
+        input {
+            width: 70%;
+            padding: 10px;
+            border-radius: 5px;
+            border: none;
+            margin-right: 10px;
+        }
+
+        button {
+            padding: 10px 15px;
+            background: #00d4ff;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background: #009ec3;
+        }
+
+        table {
+            width: 100%;
+            margin-top: 10px;
+            border-collapse: collapse;
+        }
+
+        th {
+            background: #111827;
+            padding: 10px;
+        }
+
+        td {
+            padding: 8px;
+            border-bottom: 1px solid #2a3448;
+        }
+
+        .safe {
+            color: #00ff9d;
+            font-weight: bold;
+        }
+
+        .danger {
+            color: red;
+            font-weight: bold;
+        }
+
+        .warn {
+            color: orange;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+<h1>Real-Time Cyber Threat Detection Dashboard</h1>
+
+<div class="card">
+    <h3>Phishing Detection</h3>
+    <input id="url" placeholder="Enter URL">
+    <button onclick="checkPhishing()">Check</button>
+    <p id="phishingResult"></p>
+</div>
+
+<div class="card">
+    <h3>Malware Detection</h3>
+    <input id="file" placeholder="Enter file name">
+    <button onclick="checkMalware()">Check</button>
+    <p id="malwareResult"></p>
+</div>
+
+<div class="card">
+    <h3>Live Network Traffic</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>IP Address</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody id="data"></tbody>
+    </table>
+</div>
+
+<!-- ✅ LIBRARIES FIRST -->
+<script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/stompjs/lib/stomp.min.js"></script>
+
+<script>
+
+	
+
+	
+
+	let stompClient = null;
+
+	function connect() {
+
+	    console.log("Connecting to WebSocket...");
+
+	    let socket = new SockJS('/ws');
+	    stompClient = Stomp.over(socket);
+
+	    stompClient.connect({}, function () {
+
+	        console.log("✅ Connected");
+
+	        stompClient.subscribe('/topic/traffic', function (msg) {
+	            let log = JSON.parse(msg.body);
+	            addRow(log);
+	        });
+
+	    });
+	}
+
+	function addRow(log) {
+
+	    let cls = "warn";
+
+	    if (log.status.includes("Safe") || log.status.includes("Trusted")) {
+	        cls = "safe";
+	    } else if (log.status.includes("DoS") || log.status.includes("Malicious")) {
+	        cls = "danger";
+	        alert("🚨 ALERT: " + log.status);
+	    }
+
+	    let row = `
+	        <tr>
+	            <td>${log.ipAddress}</td>
+	            <td class="${cls}">${log.status}</td>
+	        </tr>
+	    `;
+
+	    document.getElementById("data").innerHTML =
+	        row + document.getElementById("data").innerHTML;
+	}
+
+
+	// 🔥 ADD THIS HERE (PHISHING)
+	function checkPhishing() {
+
+	    let url = document.getElementById("url").value;
+
+	    fetch("/api/phishing", {
+	        method: "POST",
+	        headers: {
+	            "Content-Type": "text/plain"
+	        },
+	        body: url
+	    })
+	    .then(res => res.text())
+	    .then(data => {
+	        document.getElementById("phishingResult").innerText = data;
+	    })
+	    .catch(err => {
+	        console.error(err);
+	        alert("❌ Phishing API error");
+	    });
+	}
+
+
+	// 🔥 ADD THIS HERE (MALWARE)
+	function checkMalware() {
+
+	    let file = document.getElementById("file").value;
+
+	    fetch("/api/malware", {
+	        method: "POST",
+	        headers: {
+	            "Content-Type": "text/plain"
+	        },
+	        body: file
+	    })
+	    .then(res => res.text())
+	    .then(data => {
+	        document.getElementById("malwareResult").innerText = data;
+	    })
+	    .catch(err => {
+	        console.error(err);
+	        alert("❌ Malware API error");
+	    });
+	}
+
+
+	// 🔥 RUN AFTER PAGE LOAD
+	window.onload = connect;
+
+	
+
+</script>
+
+</body>
+</html>
